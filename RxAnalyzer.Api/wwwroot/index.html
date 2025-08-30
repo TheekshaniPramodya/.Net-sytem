@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>RxAnalyzer – Simple Client</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+        body {
+            font-family: system-ui, Arial, sans-serif;
+            margin: 24px;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 220px 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+
+        input, textarea, button {
+            font-size: 14px;
+            padding: 8px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 90px;
+        }
+
+        .note {
+            color: #555;
+            font-size: 12px;
+        }
+
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .ok {
+            color: #0a7d00;
+        }
+
+        .err {
+            color: #b00020;
+        }
+
+        .muted {
+            color: #777;
+        }
+
+        .footer {
+            margin-top: 24px;
+            font-size: 12px;
+            color: #777;
+        }
+
+        .inline {
+            display: inline-block;
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <h1>RxAnalyzer – Simple Client</h1>
+    <p class="muted">Posts to <code>/api/prescription/analyze</code> on the same server.</p>
+
+    <div class="card">
+        <div class="row">
+            <label>Patient Name</label>
+            <input id="patient" placeholder="John A. Doe" />
+        </div>
+        <div class="row">
+            <label>Medications (comma-separated)</label>
+            <input id="meds" placeholder="Medication A, Medication B" />
+        </div>
+        <div class="row">
+            <label>Dosage (mg)</label>
+            <input id="dosage" type="number" min="1" max="5000" value="250" />
+        </div>
+        <div class="row">
+            <label>Frequency / day</label>
+            <input id="freq" type="number" min="1" max="24" value="2" />
+        </div>
+        <div class="row">
+            <label>Duration (days)</label>
+            <input id="duration" type="number" min="1" max="365" value="30" />
+        </div>
+        <div class="row">
+            <label>Prescriber Name</label>
+            <input id="prescriber" placeholder="Dr. Jane Smith" />
+        </div>
+
+        <div class="row">
+            <div></div>
+            <div>
+                <button id="sendBtn">Analyze</button>
+                <button id="fillA" class="inline" type="button">Example A (Duration&gt;90)</button>
+                <button id="fillB" class="inline" type="button">Example B (A+B)</button>
+                <button id="fillC" class="inline" type="button">Example C (X&gt;500mg)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Raw JSON (optional)</h3>
+        <p class="note">You can also POST this directly. The form above updates this preview.</p>
+        <textarea id="json"></textarea>
+        <div style="margin-top:8px">
+            <button id="sendRaw">Send Raw JSON</button>
+        </div>
+    </div>
+
+    <div id="out" class="card">
+        <h3>Result</h3>
+        <pre id="result" class="muted">No request yet.</pre>
+    </div>
+
+    <div class="footer">Tip: Open Swagger at <code>/swagger</code> for docs.</div>
+
+    <script>
+  const $ = id => document.getElementById(id);
+  const toReq = () => ({
+    PatientName:  $('patient').value.trim(),
+    MedicationNames: $('meds').value.split(',').map(s => s.trim()).filter(Boolean),
+    DosageMg: parseInt($('dosage').value, 10),
+    FrequencyPerDay: parseInt($('freq').value, 10),
+    DurationDays: parseInt($('duration').value, 10),
+    PrescriberName: $('prescriber').value.trim()
+  });
+
+  function syncPreview() {
+    $('json').value = JSON.stringify(toReq(), null, 2);
+  }
+
+  function show(obj, status) {
+    $('result').classList.remove('muted');
+    $('result').textContent = `HTTP ${status}\n\n` + JSON.stringify(obj, null, 2);
+  }
+
+  async function postJson(bodyObj) {
+    try {
+      const res = await fetch('/api/prescription/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj)
+      });
+      const data = await res.json().catch(() => ({}));
+      show(data, res.status);
+    } catch (e) {
+      show({ error: e.message }, 'ERR');
+    }
+  }
+
+  // Form button
+  $('sendBtn').addEventListener('click', () => {
+    const req = toReq();
+    syncPreview();
+    postJson(req);
+  });
+
+  // Raw JSON button
+  $('sendRaw').addEventListener('click', () => {
+    try {
+      const obj = JSON.parse($('json').value);
+      postJson(obj);
+    } catch {
+      show({ success:false, errors:['Raw JSON is invalid.'] }, 0);
+    }
+  });
+
+  // Example fillers
+  $('fillA').addEventListener('click', () => {
+    $('patient').value = 'John A. Doe';
+    $('meds').value = 'Medication A';
+    $('dosage').value = '250';
+    $('freq').value = '2';
+    $('duration').value = '120';
+    $('prescriber').value = 'Dr. Jane Smith';
+    syncPreview();
+  });
+  $('fillB').addEventListener('click', () => {
+    $('patient').value = 'John A. Doe';
+    $('meds').value = 'Medication A, Medication B';
+    $('dosage').value = '250';
+    $('freq').value = '2';
+    $('duration').value = '30';
+    $('prescriber').value = 'Dr. Jane Smith';
+    syncPreview();
+  });
+  $('fillC').addEventListener('click', () => {
+    $('patient').value = 'John A. Doe';
+    $('meds').value = 'Medication X';
+    $('dosage').value = '750';
+    $('freq').value = '1';
+    $('duration').value = '10';
+    $('prescriber').value = 'Dr. Jane Smith';
+    syncPreview();
+  });
+
+  // Initialize preview
+  syncPreview();
+    </script>
+</body>
+</html>

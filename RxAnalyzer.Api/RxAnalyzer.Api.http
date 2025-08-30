@@ -1,0 +1,6 @@
+@RxAnalyzer.Api_HostAddress = http://localhost:5213
+
+GET {{RxAnalyzer.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
